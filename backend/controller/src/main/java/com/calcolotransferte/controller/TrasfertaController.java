@@ -1,9 +1,9 @@
 package com.calcolotransferte.controller;
 
 import com.calcolotransferte.common.exception.BusinessException;
-import com.calcolotransferte.controller.dto.TransfertRequest;
-import com.calcolotransferte.controller.dto.TransfertResponse;
-import com.calcolotransferte.service.TransfertService;
+import com.calcolotransferte.controller.dto.TrasfertaRequest;
+import com.calcolotransferte.controller.dto.TrasfertaResponse;
+import com.calcolotransferte.service.TrasfertaService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,31 +21,31 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * API REST per la gestione delle transfert.
+ * API REST per la gestione delle trasferte.
  */
 @RestController
-@RequestMapping("/api/transferts")
-public class TransfertController {
+@RequestMapping("/api/trasferte")
+public class TrasfertaController {
 
-    private final TransfertService service;
+    private final TrasfertaService service;
 
-    public TransfertController(TransfertService service) {
+    public TrasfertaController(TrasfertaService service) {
         this.service = service;
     }
 
     @GetMapping
-    public List<TransfertResponse> elenco() {
-        return service.elenco().stream().map(TransfertResponse::from).toList();
+    public List<TrasfertaResponse> elenco() {
+        return service.elenco().stream().map(TrasfertaResponse::from).toList();
     }
 
     @GetMapping("/{id}")
-    public TransfertResponse cerca(@PathVariable Long id) {
-        return TransfertResponse.from(service.cercaPerId(id));
+    public TrasfertaResponse cerca(@PathVariable Long id) {
+        return TrasfertaResponse.from(service.cercaPerId(id));
     }
 
     @PostMapping
-    public ResponseEntity<TransfertResponse> crea(@Valid @RequestBody TransfertRequest request) {
-        TransfertResponse creata = TransfertResponse.from(
+    public ResponseEntity<TrasfertaResponse> crea(@Valid @RequestBody TrasfertaRequest request) {
+        TrasfertaResponse creata = TrasfertaResponse.from(
                 service.crea(request.codice(), request.importo(), request.valuta()));
         return ResponseEntity.status(HttpStatus.CREATED).body(creata);
     }

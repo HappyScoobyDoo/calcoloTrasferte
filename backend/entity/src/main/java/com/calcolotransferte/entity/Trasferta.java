@@ -12,11 +12,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * EntitÃ  di esempio del dominio: una transfert da calcolare.
+ * Entità di esempio del dominio: una trasferta da calcolare.
  */
 @Entity
-@Table(name = "transfert")
-public class Transfert {
+@Table(name = "trasferta")
+public class Trasferta {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,11 +37,11 @@ public class Transfert {
     @Version
     private Long version;
 
-    protected Transfert() {
+    protected Trasferta() {
         // richiesto da JPA
     }
 
-    public Transfert(String codice, BigDecimal importo, String valuta) {
+    public Trasferta(String codice, BigDecimal importo, String valuta) {
         this.codice = codice;
         this.importo = importo;
         this.valuta = valuta;

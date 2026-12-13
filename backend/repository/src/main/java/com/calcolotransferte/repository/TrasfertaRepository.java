@@ -1,13 +1,13 @@
 package com.calcolotransferte.repository;
 
-import com.calcolotransferte.entity.Transfert;
+import com.calcolotransferte.entity.Trasferta;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 
-public interface TransfertRepository extends JpaRepository<Transfert, Long> {
+public interface TrasfertaRepository extends JpaRepository<Trasferta, Long> {
 
-    Optional<Transfert> findByCodice(String codice);
+    Optional<Trasferta> findByCodice(String codice);
 
     boolean existsByCodice(String codice);
 }

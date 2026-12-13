@@ -7,9 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 /**
- * DTO di ingresso per la creazione di una transfert.
+ * DTO di ingresso per la creazione di una trasferta.
  */
-public record TransfertRequest(
+public record TrasfertaRequest(
         @NotBlank(message = "Il codice è obbligatorio")
         String codice,
 

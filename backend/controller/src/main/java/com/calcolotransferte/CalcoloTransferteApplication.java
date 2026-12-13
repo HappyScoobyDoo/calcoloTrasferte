@@ -7,9 +7,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * Classe principale dell'applicazione Spring Boot.
  */
 @SpringBootApplication(scanBasePackages = "com.calcolotransferte")
-public class Application {
+public class CalcoloTransferteApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(Application.class, args);
+        SpringApplication.run(CalcoloTransferteApplication.class, args);
     }
 }
