@@ -1,0 +1,31 @@
+# =============================================================================
+# .gitlab-ci.yml — radice
+# Definisce stages globali, variabili condivise e inclusioni dei job per
+# componente (backend / frontend). I job veri e propri vivono in .gitlab/ci/
+# =============================================================================
+
+workflow:
+  rules:
+    # Esegui la pipeline su MR e sul branch principale
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - test
+  - quality
+  - build
+  - deploy
+
+variables:
+  # Maven: repository locale dentro la workspace (cachiato tra le pipeline)
+  MAVEN_CLI_OPTS: >-
+    --batch-mode
+    --errors
+    --fail-at-end
+    --show-version
+    -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+  MAVEN_OPTS: "-Djava.awt.headless=true"
+
+include:
+  - local: .gitlab/ci/backend.yml
+  - local: .gitlab/ci/frontend.yml

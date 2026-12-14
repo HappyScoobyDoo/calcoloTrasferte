@@ -1,0 +1,123 @@
+# =============================================================================
+# .gitlab/ci/frontend.yml — job del frontend Vite + React
+# =============================================================================
+
+# Template comune ai job Node del frontend:
+# - immagine Node 22 (Alpine)
+# - cache della cache npm keyed sul lockfile
+.template-frontend-node:
+  image: node:22-alpine
+  cache:
+    key:
+      files:
+        - frontend/package-lock.json
+    paths:
+      - frontend/.npm
+  variables:
+    npm_config_cache: "$CI_PROJECT_DIR/frontend/.npm"
+
+# -----------------------------------------------------------------------------
+# sonar-test-frontend:
+#   1. lint ESLint
+#   2. test unitari Vitest con coverage (report lcov -> SonarQube)
+#   L'analisi SonarQube vera e propria e l'attesa del Quality Gate
+#   vengono eseguite dal job quality-gate-check (immagine sonar-scanner-cli,
+#   che include il JRE necessario allo scanner).
+# -----------------------------------------------------------------------------
+sonar-test-frontend:
+  extends: .template-frontend-node
+  stage: test
+  script:
+    - cd frontend
+    - npm ci
+    - npm run lint
+    - npm run test:coverage
+  artifacts:
+    when: always
+    paths:
+      - frontend/coverage/lcov.info
+    expire_in: 1 week
+
+# -----------------------------------------------------------------------------
+# quality-gate-check:
+#   esegue sonar-scanner sul frontend (usa frontend/sonar-project.properties),
+#   pubblica l'analisi su SonarQube e ATTENDE l'esito del Quality Gate
+#   (sonar.qualitygate.wait=true): il job fallisce se il gate non passa.
+#   Richiede le variabili CI/CD SONAR_HOST_URL e SONAR_TOKEN (masked/protected).
+# -----------------------------------------------------------------------------
+quality-gate-check:
+  stage: quality
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  needs:
+    - job: sonar-test-frontend
+      artifacts: true
+  variables:
+    SONAR_USER_HOME: "$CI_PROJECT_DIR/.sonar/cache"
+    GIT_DEPTH: "0"
+  cache:
+    key: sonar-frontend-cache
+    paths:
+      - .sonar/cache
+  script:
+    - cd frontend
+    - >
+      sonar-scanner
+      -Dsonar.host.url=$SONAR_HOST_URL
+      -Dsonar.token=$SONAR_TOKEN
+      -Dsonar.qualitygate.wait=true
+      -Dsonar.qualitygate.timeout=300
+
+# -----------------------------------------------------------------------------
+# frontend-lint-build:
+#   build dei file statici (Vite) — il lint è già coperto da
+#   sonar-test-frontend, qui si genera solo la bundle in frontend/dist.
+# -----------------------------------------------------------------------------
+frontend-lint-build:
+  extends: .template-frontend-node
+  stage: build
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist
+    expire_in: 1 week
+
+# -----------------------------------------------------------------------------
+# docker-build-frontend:
+#   costruisci l'immagine Docker del frontend (multi-stage, see frontend/Dockerfile)
+#   e caricala nel GitLab Container Registry. Eseguita solo sul default branch.
+# -----------------------------------------------------------------------------
+docker-build-frontend:
+  stage: build
+  image: docker:29-cli
+  services:
+    - name: docker:29-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    IMAGE_TAG: $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - docker build -t "$IMAGE_TAG" frontend/
+    - docker push "$IMAGE_TAG"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# -----------------------------------------------------------------------------
+# deploy-frontend:
+#   job manuale per il deploy dell'immagine sul branch principale
+# -----------------------------------------------------------------------------
+deploy-frontend:
+  stage: deploy
+  image: docker:29-cli
+  script:
+    - echo "Deploy dell'immagine $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA - personalizzare questo job"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual

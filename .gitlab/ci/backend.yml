@@ -1,0 +1,107 @@
+# =============================================================================
+# .gitlab/ci/backend.yml — job del backend Spring Boot (Maven multi-modulo)
+# =============================================================================
+
+# Template comune ai job Maven del backend:
+# - immagine Maven con JDK 21
+# - Docker-in-Docker come service (necessario a Testcontainers)
+# - cache del repository Maven locale
+.maven-backend:
+  image: maven:3.9-eclipse-temurin-21
+  services:
+    # DinD: Testcontainers crea i container (es. PostgreSQL) tramite questo
+    # socket. DOCKER_HOST tcp://docker:2375 espone Docker senza TLS, il modo
+    # più semplice e robuste su GitLab. Per TLS usare DOCKER_TLS_CERTDIR:
+    # "/certs" e DOCKER_HOST tcp://docker:2376.
+    - name: docker:29-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    # Testcontainers deve resolving dell'host docker verso il service name
+    TESTCONTAINERS_HOST_OVERRIDE: docker
+    # Variabili SonarQube da configurare in Settings > CI/CD > Variables
+    # (masked/protected): SONAR_HOST_URL, SONAR_TOKEN
+    SONAR_PROJECT_KEY: calcolo-trasferte-backend
+  cache:
+    key:
+      files:
+        - backend/pom.xml
+    paths:
+      - .m2/repository
+  before_script:
+    - echo "Attendere che il daemon Docker (DinD) sia pronto..."
+    - |
+      for i in $(seq 1 30); do
+        if docker info >/dev/null 2>&1; then
+          echo "Docker DinD pronto"; break
+        fi
+        sleep 2
+      done
+      docker info >/dev/null 2>&1 || { echo "Docker DinD NON disponibile"; exit 1; }
+
+# -----------------------------------------------------------------------------
+# sonar-test-backend:
+#   1. esegue i test unitari e di integrazione (Testcontainers -> PostgreSQL)
+#   2. pubblica l'analisi di qualità su SonarQube e attende il Quality Gate
+# -----------------------------------------------------------------------------
+sonar-test-backend:
+  extends: .maven-backend
+  stage: test
+  script:
+    # Test con Maven (Surefire) — i test @SpringBootTest con Testcontainers
+    # usano il Docker DinD'esposto da DOCKER_HOST
+    - mvn $MAVEN_CLI_OPTS -f backend/pom.xml verify
+    # Analisi SonarQube del progetto multi-modulo
+    - >
+      mvn $MAVEN_CLI_OPTS -f backend/pom.xml sonar:sonar
+      -Dsonar.host.url=$SONAR_HOST_URL
+      -Dsonar.token=$SONAR_TOKEN
+      -Dsonar.projectKey=$SONAR_PROJECT_KEY
+      -Dsonar.qualitygate.wait=true
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - backend/*/target/surefire-reports/TEST-*.xml
+    paths:
+      - backend/*/target/surefire-reports/
+      - backend/*/target/site/jacoco/
+    expire_in: 1 week
+
+# -----------------------------------------------------------------------------
+# docker-build-backend:
+#   costruisci l'immagine Docker del backend (multi-stage, see backend/Dockerfile)
+#   e caricala nel GitLab Container Registry. Eseguita solo sul default branch.
+# -----------------------------------------------------------------------------
+docker-build-backend:
+  stage: build
+  image: docker:29-cli
+  services:
+    - name: docker:29-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    IMAGE_TAG: $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - docker build -t "$IMAGE_TAG" backend/
+    - docker push "$IMAGE_TAG"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# -----------------------------------------------------------------------------
+# deploy-backend:
+#   job manuale per il deploy dell'immagine sul branch principale.
+#   Da personalizzare con il proprio deployer (Helm, SSH, Kubernetes, ecc.)
+# -----------------------------------------------------------------------------
+deploy-backend:
+  stage: deploy
+  image: docker:29-cli
+  script:
+    - echo "Deploy dell'immagine $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA - personalizzare questo job"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
